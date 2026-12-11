@@ -1,0 +1,11 @@
+# Godot import cache
+godot/.godot/
+
+# Downloaded editor and large local builds
+tools/
+builds/*
+!builds/.gitkeep
+
+# Local operating system files
+.DS_Store
+**/.DS_Store
