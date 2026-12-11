@@ -16,6 +16,11 @@ func run_test() -> void:
 	for i in 20:
 		scene._process(0.02)
 	assert(scene.saw_water_mark, "Tanda air tidak tercatat")
+	assert(scene.explorer_facing == -1.0, "Penjelajah tidak menghadap tanda air")
+	var walking_distance: float = scene.explorer_walk_distance
+	for i in 20:
+		scene._process(0.02)
+	assert(is_equal_approx(scene.explorer_walk_distance, walking_distance), "Siklus kaki bergerak saat karakter diam")
 	var exit_tap := InputEventScreenTouch.new()
 	exit_tap.pressed = true
 	exit_tap.position = Vector2(650, 900)
@@ -48,19 +53,34 @@ func run_test() -> void:
 	scene._go_to_action(scene.explorer_x, "caping")
 	assert(scene.bamboo_step == 1)
 	scene._call_luma()
+	assert(scene.bamboo_step == 1, "Cahaya muncul sebelum Luma tiba")
+	for i in 50:
+		scene._process(0.02)
 	assert(scene.bamboo_step == 2)
+	assert(scene.luma_walk_distance > 0.0)
 	scene._go_to_action(scene.explorer_x, "board_bamboo")
 	assert(scene.bamboo_step == 2, "Papan terbuka tanpa Banyu")
 	scene._call_banyu()
+	assert(scene.bamboo_step == 2, "Papan terbuka sebelum Banyu tiba")
+	for i in 50:
+		scene._process(0.02)
 	assert(scene.bamboo_step == 3)
+	assert(scene.banyu_walk_distance > 0.0)
 	scene._go_to_action(scene.explorer_x, "jug")
 	assert(scene.bamboo_step == 4)
+	assert(scene.explorer_facing == -1.0, "Penjelajah tidak menghadap kendi")
 	scene._go_to_action(scene.explorer_x, "stone")
 	assert(scene.bamboo_step == 5)
 	scene._go_to_action(scene.explorer_x, "stone")
-	for i in 130:
+	for i in 90:
+		scene._process(0.02)
+	assert(scene._gate_shift() > 0.0 and scene._gate_shift() < 125.0)
+	assert(scene.luma_x > 540.0 and scene.luma_facing == 1.0, "Luma tidak mengikuti gerbang")
+	assert(is_equal_approx(scene.banyu_x, 365.0), "Banyu meninggalkan kendi")
+	for i in 40:
 		scene._process(0.02)
 	assert(scene.bamboo_step == 6, "Pintu air tidak terbuka")
+	assert(is_equal_approx(scene.luma_x, 665.0), "Luma tidak berhenti di posisi akhir")
 	var resumed: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(resumed)
 	await process_frame

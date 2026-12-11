@@ -12,14 +12,23 @@ var explorer_x := 285.0
 var area := "pematang"
 var saw_water_mark := false
 var bamboo_step := 0 # 0: bayangan; 1: caping; 2: Luma menyorot; 3: kendi; 4: pesan; 5: batu; 6: pintu terbuka
-var gate_time := 0.0
-var target_x := 155.0
+var target_x := 285.0
 var luma_x := 75.0
 var luma_target := 75.0
 var banyu_x := 175.0
 var banyu_target := 175.0
+var explorer_facing := 1.0
+var luma_facing := 1.0
+var banyu_facing := 1.0
+var explorer_walk_distance := 0.0
+var luma_walk_distance := 0.0
+var banyu_walk_distance := 0.0
+var luma_walking := false
+var banyu_walking := false
 var progress := 0 # 0: belum kentongan; 1: kentongan; 2: Banyu siap; 3: papan terbuka; 4: roda dipahami
 var pending_action := ""
+var inspect_action := ""
+var inspect_time := 0.0
 var opening := false
 var opening_time := 0.0
 var walking := false
@@ -86,29 +95,64 @@ func _refresh_ui() -> void:
 	else:
 		goal_label.text = "Tujuan: temukan sumber kentongan sebelum air naik."
 	message_label.text = message
-	banyu_button.disabled = not ((area == "pondok" and progress == 1) or (area == "bambu" and bamboo_step == 2)) or opening
-	luma_button.disabled = area != "bambu" or bamboo_step != 1 or opening
+	banyu_button.disabled = not ((area == "pondok" and progress == 1) or (area == "bambu" and bamboo_step == 2)) or opening or absf(banyu_x - banyu_target) > 0.5
+	luma_button.disabled = area != "bambu" or bamboo_step != 1 or opening or absf(luma_x - luma_target) > 0.5
 	hint_button.disabled = opening
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if inspect_time > 0.0:
+		inspect_time = maxf(0.0, inspect_time - delta)
+		if inspect_time <= 0.0:
+			inspect_action = ""
 	var old_x := explorer_x
 	if not opening:
 		explorer_x = move_toward(explorer_x, target_x, 260.0 * delta)
-	walking = absf(explorer_x - old_x) > 0.01
+	var explorer_delta := explorer_x - old_x
+	walking = absf(explorer_delta) > 0.01
+	if walking:
+		explorer_facing = signf(explorer_delta)
+		explorer_walk_distance += absf(explorer_delta)
+	var old_banyu_x := banyu_x
 	if absf(banyu_x - banyu_target) > 0.5:
 		banyu_x = move_toward(banyu_x, banyu_target, 230.0 * delta)
-		if absf(banyu_x - banyu_target) <= 0.5 and progress == 1:
-			progress = 2
-			message = "Banyu: Aku tahan papan ini. Coba ketuk papan lantainya!"
+		if absf(banyu_x - banyu_target) <= 0.5:
+			if area == "pondok" and progress == 1:
+				progress = 2
+				message = "Banyu: Aku tahan papan ini. Coba ketuk papan lantainya!"
+			elif area == "bambu" and bamboo_step == 2:
+				bamboo_step = 3
+				message = "Banyu: Papannya sudah kutahan. Ambil kendi di baliknya!"
 			_save_state()
 			_refresh_ui()
-	if absf(luma_x - luma_target) > 0.5:
+	var banyu_delta := banyu_x - old_banyu_x
+	banyu_walking = absf(banyu_delta) > 0.01
+	if banyu_walking:
+		banyu_facing = signf(banyu_delta)
+		banyu_walk_distance += absf(banyu_delta)
+	var old_luma_x := luma_x
+	if not (area == "bambu" and opening and opening_time >= 1.2) and absf(luma_x - luma_target) > 0.5:
 		luma_x = move_toward(luma_x, luma_target, 260.0 * delta)
+	var luma_delta := luma_x - old_luma_x
+	luma_walking = absf(luma_delta) > 0.01
+	if luma_walking:
+		luma_facing = signf(luma_delta)
+		luma_walk_distance += absf(luma_delta)
+		if area == "bambu" and bamboo_step == 1 and absf(luma_x - luma_target) <= 0.5:
+			bamboo_step = 2
+			message = "Luma: Cahayanya menyingkap papan kecil di bawah caping. Periksa itu!"
+			_save_state()
+			_refresh_ui()
 	if pending_action != "" and absf(explorer_x - target_x) < 1.0 and not opening:
 		_finish_approach()
 	if opening:
 		opening_time += delta
+		if area == "bambu" and opening_time > 1.2:
+			var old_push_x := luma_x
+			luma_x = 540.0 + 125.0 * clampf((opening_time - 1.2) / 1.25, 0.0, 1.0)
+			luma_walking = absf(luma_x - old_push_x) > 0.01
+			luma_facing = 1.0
+			luma_walk_distance += absf(luma_x - old_push_x)
 		if opening_time >= (2.45 if area == "bambu" else 1.25):
 			opening = false
 			if area == "pondok":
@@ -116,6 +160,7 @@ func _process(delta: float) -> void:
 				message = "Penjelajah: Papannya terbuka! Ada roda air di bawahnya."
 			else:
 				bamboo_step = 6
+				luma_target = 665.0
 				message = "Luma: Air beralih ke saluran cadangan. Sawah desa selamat! Dari lorong terdengar tiga ketukan baru..."
 			_save_state()
 			_refresh_ui()
@@ -149,10 +194,12 @@ func _input(event: InputEvent) -> void:
 			_enter_area("pondok")
 		elif Rect2(110, 590, 125, 190).has_point(point):
 			_go_to_action(180.0, "caping")
+		elif bamboo_step >= 3 and Rect2(385, 725, 100, 155).has_point(point):
+			_go_to_action(470.0, "jug")
 		elif Rect2(300, 750, 135, 165).has_point(point):
 			_go_to_action(345.0, "board_bamboo")
-		elif Rect2(440, 725, 120, 155).has_point(point):
-			_go_to_action(390.0, "jug")
+		elif Rect2(385, 725, 100, 155).has_point(point):
+			_go_to_action(470.0, "jug")
 		elif Rect2(560, 610, 160, 340).has_point(point):
 			_go_to_action(500.0, "stone")
 		else:
@@ -170,7 +217,7 @@ func _input(event: InputEvent) -> void:
 			_refresh_ui()
 		return
 	if Rect2(475, 625, 130, 170).has_point(point):
-		_go_to_action(365.0, "bell")
+		_go_to_action(440.0, "bell")
 	elif Rect2(435, 830, 180, 135).has_point(point):
 		if progress == 0:
 			message = "Banyu: Dengarkan kentongannya dulu. Talinya menuju lantai."
@@ -179,9 +226,9 @@ func _input(event: InputEvent) -> void:
 			message = "Banyu: Papan ini berat. Panggil aku untuk menahannya."
 			_refresh_ui()
 		elif progress == 2:
-			_go_to_action(365.0, "plank")
+			_go_to_action(385.0, "plank")
 		else:
-			_go_to_action(365.0, "wheel")
+			_go_to_action(440.0, "wheel")
 	else:
 		pending_action = ""
 		target_x = clampf(point.x, 80.0, 405.0)
@@ -189,12 +236,19 @@ func _input(event: InputEvent) -> void:
 func _go_to_action(x_value: float, action_name: String) -> void:
 	target_x = x_value
 	pending_action = action_name
+	inspect_action = ""
+	inspect_time = 0.0
+	if absf(explorer_x - target_x) < 1.0:
+		explorer_facing = -1.0 if action_name in ["water_mark", "caping", "jug"] else 1.0
 	if absf(explorer_x - target_x) < 1.0:
 		_finish_approach()
 
 func _finish_approach() -> void:
 	var action_name := pending_action
 	pending_action = ""
+	explorer_facing = -1.0 if action_name in ["water_mark", "caping", "jug"] else 1.0
+	inspect_action = action_name
+	inspect_time = 0.75
 	match action_name:
 		"water_mark":
 			saw_water_mark = true
@@ -250,18 +304,15 @@ func _finish_approach() -> void:
 				opening = true
 				opening_time = 0.0
 				luma_target = 540.0
-				banyu_target = 470.0
-				message = "Banyu menahan kendi. Luma mendorong batu. Putar tutupnya sekarang!"
+				message = "Penjelajah memutar tutup kendi. Luma mendorong batu, Banyu menahannya!"
 			else:
 				message = "Air sudah mengalir ke saluran cadangan. Sawah selamat!"
 	_refresh_ui()
 
 func _call_banyu() -> void:
 	if area == "bambu" and bamboo_step == 2:
-		bamboo_step = 3
 		banyu_target = 365.0
-		message = "Banyu: Aku tahan papan ini. Ambil kendi yang tersembunyi di baliknya!"
-		_save_state()
+		message = "Banyu bergerak ke papan untuk menahannya."
 		_refresh_ui()
 	elif area == "pondok" and progress == 1:
 		banyu_target = 430.0
@@ -270,10 +321,8 @@ func _call_banyu() -> void:
 
 func _call_luma() -> void:
 	if area == "bambu" and bamboo_step == 1:
-		bamboo_step = 2
 		luma_target = 240.0
-		message = "Luma: Cahayanya menyingkap papan kecil di bawah caping. Periksa itu!"
-		_save_state()
+		message = "Luma berjalan mencari sudut cahaya yang tepat."
 		_refresh_ui()
 
 func _show_hint() -> void:
@@ -308,6 +357,14 @@ func _restart() -> void:
 	opening = false
 	opening_time = 0.0
 	pending_action = ""
+	inspect_action = ""
+	inspect_time = 0.0
+	explorer_facing = 1.0
+	luma_facing = 1.0
+	banyu_facing = 1.0
+	explorer_walk_distance = 0.0
+	luma_walk_distance = 0.0
+	banyu_walk_distance = 0.0
 	message = "Air sawah naik. Periksa tanda pada tiang sebelum ke pondok."
 	_save_state()
 	_refresh_ui()
@@ -353,21 +410,28 @@ func _load_state() -> void:
 	if area == "pematang":
 		message = "Air sawah naik. Periksa tanda pada tiang sebelum ke pondok."
 	elif area == "bambu":
-		luma_x = 540.0 if bamboo_step >= 6 else (240.0 if bamboo_step >= 2 else 75.0)
+		luma_x = 665.0 if bamboo_step >= 6 else (240.0 if bamboo_step >= 2 else 75.0)
 		luma_target = luma_x
-		banyu_x = 470.0 if bamboo_step >= 6 else (365.0 if bamboo_step >= 3 else 180.0)
+		banyu_x = 365.0 if bamboo_step >= 3 else 180.0
 		banyu_target = banyu_x
 		message = "Pintu air terbuka. Sawah desa selamat!" if bamboo_step >= 6 else "Rumpun bambu menyimpan jalan ke pintu air. Periksa bayangannya."
 
 func _enter_area(next_area: String) -> void:
 	area = next_area
 	pending_action = ""
+	inspect_action = ""
+	inspect_time = 0.0
 	explorer_x = 285.0 if area == "pematang" else (200.0 if area == "pondok" else 300.0)
 	target_x = explorer_x
-	luma_x = 75.0 if area != "bambu" or bamboo_step < 2 else 240.0
+	luma_x = 75.0 if area != "bambu" or bamboo_step < 2 else (665.0 if bamboo_step >= 6 else 240.0)
 	luma_target = luma_x
 	banyu_x = 175.0 if area == "pematang" else (365.0 if area == "bambu" and bamboo_step >= 3 else (180.0 if area == "bambu" else 305.0))
+	if area == "pondok" and progress >= 2:
+		banyu_x = 430.0
 	banyu_target = banyu_x
+	explorer_facing = -1.0 if area == "pematang" else 1.0
+	luma_facing = 1.0
+	banyu_facing = 1.0
 	match area:
 		"pondok": message = "Tiga ketukan dari pondok kosong... Coba sentuh kentongannya." if progress == 0 else "Tali kentongan menuju papan lantai."
 		"bambu": message = "Ikuti tanda bambu. Periksa bayangan caping di kiri."
@@ -453,26 +517,33 @@ func _draw_bamboo() -> void:
 	draw_line(Vector2(170, 685), Vector2(170, 790), GOLD, 5)
 	if bamboo_step >= 2:
 		_polygon([Vector2(luma_x + 35, 780), Vector2(270, 675), Vector2(360, 885)], Color("f4dc91", 0.25))
-	var board_shift := 95.0 if bamboo_step >= 3 else 0.0
-	draw_rect(Rect2(308 + board_shift, 850, 125, 30), Color("78593b"))
+	draw_set_transform(Vector2(308, 850), -0.9 if bamboo_step >= 3 else 0.0, Vector2.ONE)
+	draw_rect(Rect2(0, 0, 125, 30), Color("78593b"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if bamboo_step >= 3:
-		draw_rect(Rect2(462, 796, 57, 70), Color("a96d44"))
-		draw_arc(Vector2(490, 806), 21, PI, TAU, 16, GOLD, 6)
-		draw_circle(Vector2(490, 815), 6, GOLD)
-	var gate_shift := 0.0
-	if bamboo_step >= 6:
-		gate_shift = 125.0
-	elif opening:
-		gate_shift = 125.0 * clampf((opening_time - 1.2) / 1.25, 0.0, 1.0)
+		draw_rect(Rect2(390, 796, 57, 70), Color("a96d44"))
+		draw_arc(Vector2(418, 806), 21, PI, TAU, 16, GOLD, 6)
+		draw_circle(Vector2(418, 815), 6, GOLD)
+	var gate_shift := _gate_shift()
 	draw_rect(Rect2(575, 563, 145, 385), Color("6f6f5c"))
 	draw_rect(Rect2(605 + gate_shift, 608, 105, 335), Color("9c9275"))
 	draw_circle(Vector2(650 + gate_shift, 765), 20, INK)
 	if bamboo_step >= 5:
 		draw_circle(Vector2(650 + gate_shift, 765), 12, GOLD)
+		var notch_angle := opening_time * TAU * 0.7 if opening else 0.0
+		var notch_center := Vector2(650 + gate_shift, 765)
+		draw_line(notch_center, notch_center + Vector2(cos(notch_angle), sin(notch_angle)) * 12.0, INK, 4)
 	if bamboo_step >= 6:
 		draw_rect(Rect2(610, 860, 110, 80), Color("67a8aa"))
 		draw_line(Vector2(615, 900), Vector2(710, 900), CREAM, 5)
 	_polygon([Vector2(100, 840), Vector2(58, 840), Vector2(58, 818), Vector2(24, 855), Vector2(58, 892), Vector2(58, 870), Vector2(100, 870)], GOLD)
+
+func _gate_shift() -> float:
+	if bamboo_step >= 6:
+		return 125.0
+	if opening and area == "bambu":
+		return 125.0 * clampf((opening_time - 1.2) / 1.25, 0.0, 1.0)
+	return 0.0
 
 func _draw_bell() -> void:
 	draw_line(Vector2(535, 600), Vector2(535, 650), GOLD, 7)
@@ -496,47 +567,77 @@ func _draw_board() -> void:
 	if progress >= 3:
 		draw_circle(Vector2(528, 892), 8, GOLD)
 
+func _draw_leg_pair(hip_y: float, distance: float, moving: bool, half_stance: float, stride_size: float, leg_color: Color, boot_color: Color, thickness: float) -> void:
+	var phase := distance / 26.0
+	var swing := sin(phase) * stride_size if moving else 0.0
+	var left_lift := maxf(0.0, cos(phase)) * 9.0 if moving else 0.0
+	var right_lift := maxf(0.0, -cos(phase)) * 9.0 if moving else 0.0
+	var left_foot := Vector2(-half_stance + swing, -left_lift)
+	var right_foot := Vector2(half_stance - swing, -right_lift)
+	var left_knee := Vector2(-half_stance + swing * 0.4, (hip_y + left_foot.y) * 0.5)
+	var right_knee := Vector2(half_stance - swing * 0.4, (hip_y + right_foot.y) * 0.5)
+	for limb in [[Vector2(-half_stance, hip_y), left_knee, left_foot], [Vector2(half_stance, hip_y), right_knee, right_foot]]:
+		draw_line(limb[0], limb[1], leg_color, thickness)
+		draw_line(limb[1], limb[2], leg_color, thickness)
+		draw_line(limb[2] + Vector2(-8, 0), limb[2] + Vector2(15, 0), boot_color, thickness * 0.55)
+
 func _draw_explorer(x: float, y: float) -> void:
-	var stride := sin(elapsed * 12.0) * 18.0 if walking else 0.0
-	draw_line(Vector2(x - 14, y - 85), Vector2(x - 18 + stride, y - 5), INK, 24)
-	draw_line(Vector2(x + 12, y - 85), Vector2(x + 18 - stride, y - 5), INK, 24)
-	draw_line(Vector2(x - 18 + stride, y - 4), Vector2(x + stride + 6, y - 4), Color("83583e"), 13)
-	draw_line(Vector2(x + 18 - stride, y - 4), Vector2(x + 40 - stride, y - 4), Color("83583e"), 13)
-	draw_rect(Rect2(x - 51, y - 174, 37, 83), Color("df8237"))
-	draw_rect(Rect2(x - 34, y - 180, 70, 105), Color("eee0b5"))
-	draw_circle(Vector2(x + 2, y - 218), 43, Color("e9a76b"))
-	draw_circle(Vector2(x + 20, y - 222), 10, CREAM)
-	draw_circle(Vector2(x + 24, y - 222), 5, INK)
-	_polygon([Vector2(x - 40, y - 252), Vector2(x - 30, y - 279), Vector2(x + 33, y - 279), Vector2(x + 44, y - 252)], Color("7d8c55"))
-	draw_line(Vector2(x - 54, y - 250), Vector2(x + 55, y - 250), Color("a0a565"), 14)
-	var hand := Vector2(x + 65, y - 125)
+	draw_set_transform(Vector2(x, y), 0.0, Vector2(explorer_facing, 1.0))
+	_draw_leg_pair(-82.0, explorer_walk_distance, walking, 22.0, 10.0, INK, Color("83583e"), 19.0)
+	draw_rect(Rect2(-51, -174, 37, 83), Color("df8237"))
+	draw_rect(Rect2(-34, -180, 70, 105), Color("eee0b5"))
+	draw_circle(Vector2(2, -218), 43, Color("e9a76b"))
+	draw_circle(Vector2(20, -222), 10, CREAM)
+	draw_circle(Vector2(24, -222), 5, INK)
+	_polygon([Vector2(-40, -252), Vector2(-30, -279), Vector2(33, -279), Vector2(44, -252)], Color("7d8c55"))
+	draw_line(Vector2(-54, -250), Vector2(55, -250), Color("a0a565"), 14)
+	var hand := Vector2(65, -125)
+	var grip_world := Vector2.ZERO
 	if opening:
-		hand = Vector2(610, 765) if area == "bambu" else Vector2(465, 887)
-	draw_line(Vector2(x + 26, y - 162), hand, Color("e9a76b"), 17)
+		grip_world = Vector2(610, 765) if area == "bambu" else Vector2(465, 887)
+	elif inspect_action != "":
+		match inspect_action:
+			"water_mark": grip_world = Vector2(192, 747)
+			"caping": grip_world = Vector2(170, 790)
+			"bell": grip_world = Vector2(535, 690)
+			"wheel": grip_world = Vector2(528, 892)
+			"jug": grip_world = Vector2(420, 820)
+			"stone": grip_world = Vector2(610, 765)
+	if grip_world != Vector2.ZERO:
+		hand = Vector2((grip_world.x - x) * explorer_facing, grip_world.y - y)
+	draw_line(Vector2(26, -162), hand, Color("e9a76b"), 17)
 	draw_circle(hand, 10, Color("e9a76b"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_luma(x: float, y: float) -> void:
-	draw_line(Vector2(x - 10, y - 67), Vector2(x - 12, y), INK, 15)
-	draw_line(Vector2(x + 10, y - 67), Vector2(x + 16, y), INK, 15)
-	draw_rect(Rect2(x - 30, y - 166, 62, 105), Color("47aeb1"))
-	draw_circle(Vector2(x, y - 198), 36, Color("e9a76b"))
-	draw_line(Vector2(x - 28, y - 226), Vector2(x + 30, y - 226), GOLD, 9)
-	draw_circle(Vector2(x + 18, y - 205), 7, CREAM)
-	draw_circle(Vector2(x + 20, y - 205), 3, INK)
-	var luma_hand := Vector2(x + 40, y - 107)
+	draw_set_transform(Vector2(x, y), 0.0, Vector2(luma_facing, 1.0))
+	_draw_leg_pair(-67.0, luma_walk_distance, luma_walking, 14.0, 7.0, INK, Color("273f3d"), 14.0)
+	draw_rect(Rect2(-30, -166, 62, 105), Color("47aeb1"))
+	draw_circle(Vector2(0, -198), 36, Color("e9a76b"))
+	draw_line(Vector2(-28, -226), Vector2(30, -226), GOLD, 9)
+	draw_circle(Vector2(18, -205), 7, CREAM)
+	draw_circle(Vector2(20, -205), 3, INK)
+	var hand := Vector2(40, -107)
 	if area == "bambu" and (opening or bamboo_step >= 6) and x > 460:
-		luma_hand = Vector2(606, 760)
-	draw_line(Vector2(x + 20, y - 152), luma_hand, Color("e9a76b"), 14)
+		hand = Vector2((606.0 + _gate_shift() - x) * luma_facing, 760.0 - y)
+	draw_line(Vector2(20, -152), hand, Color("e9a76b"), 14)
+	draw_circle(hand, 7, Color("e9a76b"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_banyu(x: float, y: float) -> void:
-	draw_line(Vector2(x - 9, y - 45), Vector2(x - 10, y), INK, 13)
-	draw_line(Vector2(x + 9, y - 45), Vector2(x + 15, y), INK, 13)
-	_polygon([Vector2(x - 24, y - 98), Vector2(x + 22, y - 98), Vector2(x + 30, y - 42), Vector2(x - 27, y - 42)], Color("ac7548"))
-	draw_circle(Vector2(x, y - 119), 32, Color("ba8559"))
-	draw_circle(Vector2(x + 18, y - 118), 16, Color("f0d5a4"))
-	draw_circle(Vector2(x + 25, y - 122), 4, INK)
-	draw_circle(Vector2(x + 12, y - 130), 5, CREAM)
-	draw_line(Vector2(x - 22, y - 92), Vector2(x + 22, y - 89), Color("d97261"), 13)
-	if progress >= 2:
-		var grip := Vector2(490, 815) if area == "bambu" and bamboo_step >= 3 else Vector2(465, 888)
-		draw_line(Vector2(x + 20, y - 86), grip, Color("ba8559"), 13)
+	draw_set_transform(Vector2(x, y), 0.0, Vector2(banyu_facing, 1.0))
+	_draw_leg_pair(-45.0, banyu_walk_distance, banyu_walking, 12.0, 6.0, INK, Color("a77b4e"), 12.0)
+	_polygon([Vector2(-24, -98), Vector2(22, -98), Vector2(30, -42), Vector2(-27, -42)], Color("ac7548"))
+	draw_circle(Vector2(0, -119), 32, Color("ba8559"))
+	draw_circle(Vector2(18, -118), 16, Color("f0d5a4"))
+	draw_circle(Vector2(25, -122), 4, INK)
+	draw_circle(Vector2(12, -130), 5, CREAM)
+	draw_line(Vector2(-22, -92), Vector2(22, -89), Color("d97261"), 13)
+	if (area == "pondok" and progress >= 2) or (area == "bambu" and bamboo_step >= 3):
+		var grip_world := Vector2(465, 888)
+		if area == "bambu":
+			grip_world = Vector2(395, 815) if bamboo_step >= 5 else Vector2(325, 850)
+		var grip := Vector2((grip_world.x - x) * banyu_facing, grip_world.y - y)
+		draw_line(Vector2(20, -86), grip, Color("ba8559"), 13)
+		draw_circle(grip, 7, Color("ba8559"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
