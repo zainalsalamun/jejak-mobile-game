@@ -24,7 +24,7 @@ Folder induk untuk semua dokumen, aset kerja, kode Godot, hasil uji, dan build g
 
 ## Menjalankan prototipe di Mac
 
-1. Buka `tools/Godot.app` di folder ini.
+1. Buka Godot **4.7.2 stable**. Pada Mac kerja ini, aplikasi ada di `tools/Godot.app`. Folder `tools/` tidak ikut di GitHub; jika mengunduh proyek dari GitHub, pasang Godot dari [situs resminya](https://godotengine.org/download/archive/4.7.2-stable/).
 2. Pilih **Import**, lalu pilih `godot/project.godot`.
 3. Tekan **F6** untuk menjalankan scene yang terbuka, atau **F5** untuk menjalankan proyek.
 
