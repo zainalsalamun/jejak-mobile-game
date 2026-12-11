@@ -20,7 +20,7 @@ Folder induk untuk semua dokumen, aset kerja, kode Godot, hasil uji, dan build g
 | `qa/` | Catatan uji perangkat dan umpan balik pemain |
 | `builds/` | APK dan build uji; jangan simpan rilis publik di sini sebelum diperiksa |
 
-**Status saat ini:** konsep, PRD, TSD, timeline, dan draf peta G1 tersedia. Prototipe tiga area sudah dapat dijalankan di Godot pada Mac. Belum ada APK Android. Produksi video harian sedang dijeda sesuai permintaan PM.
+**Status saat ini:** konsep, PRD, TSD, timeline, dan draf peta G1 tersedia. Prototipe tiga area sudah dapat dijalankan di Godot pada Mac. APK debug Android tersedia secara lokal di `builds/jejak-ch01-debug.apk`. Uji emulator Pixel 7a API 35 berhasil dari tanda air hingga masuk pondok. Produksi video harian sedang dijeda sesuai permintaan PM.
 
 ## Menjalankan prototipe di Mac
 
@@ -30,7 +30,7 @@ Folder induk untuk semua dokumen, aset kerja, kode Godot, hasil uji, dan build g
 
 Mulai di **Pematang Sawah**: ketuk tiang bergaris merah, lalu panah kanan untuk masuk pondok. Ketuk tanah untuk berjalan; di pondok, ketuk kentongan, tekan **Banyu**, lalu ketuk papan lantai dan roda di bawahnya. Panah kanan membawa pemain ke **Rumpun Bambu**. Di sana, ketuk caping, panggil **Luma** untuk menyorot, periksa papan, panggil **Banyu**, baca kendi, lalu ketuk pintu air dua kali. Panah kiri kembali ke area sebelumnya. Tombol **Petunjuk** memberi petunjuk sesuai progres dan **Ulangi** mengatur ulang percobaan. Area serta progres teka-teki tersimpan secara lokal.
 
-Ini prototipe alur dan kontrol tiga area. Langkah karakter mengikuti jarak tempuh, arah hadap berubah sesuai gerak, dan rekan mencapai titik aksi sebelum objek berubah. Gambar karakter serta lingkungan masih bentuk vektor sementara; dialog bersuara, rig karakter final, dan ekspor Android masuk tahap berikutnya. Cuplikan tampilan dan kontak ada di `qa/screenshot-*.png`.
+Ini prototipe alur dan kontrol tiga area. Langkah karakter mengikuti jarak tempuh, arah hadap berubah sesuai gerak, dan rekan mencapai titik aksi sebelum objek berubah. Gambar karakter serta lingkungan masih bentuk vektor sementara; dialog bersuara, rig karakter final, dan uji HP Android fisik masuk tahap berikutnya. Cuplikan tampilan dan kontak ada di `qa/screenshot-*.png`.
 
 Hasil uji dan batasan saat ini tercatat di `qa/PROTOTYPE-CH01.md`.
 
